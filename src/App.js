@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Moon, Sun, Github } from 'lucide-react';
 import WorkflowEditor from './components/core/WorkflowEditor';
+import { isVsCodeWebview } from './vscode/vscodeApi';
 import './App.css';
 
 function App() {
+  const isVsCode = isVsCodeWebview();
   const [isDarkMode, setIsDarkMode] = useState(() => {
     const saved = localStorage.getItem('darkMode');
     return saved ? JSON.parse(saved) : false;
@@ -23,19 +25,21 @@ function App() {
   };
 
   return (
-    <div className="App">
+    <div className={`App ${isVsCode ? 'vscode-host' : ''}`}>
       <header className="App-header">
-        <h1>Serverless Workflow Builder</h1>
+        <h1>{isVsCode ? 'Workflow' : 'Serverless Workflow Builder'}</h1>
         <div className="header-controls">
-          <a
-            href="https://github.com/Kshitiz1403/serverless-workflow-builder"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="github-link"
-            title="View on GitHub"
-          >
-            <Github size={16} />
-          </a>
+          {!isVsCode && (
+            <a
+              href="https://github.com/Kshitiz1403/serverless-workflow-builder"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="github-link"
+              title="View on GitHub"
+            >
+              <Github size={16} />
+            </a>
+          )}
           <button
             className="dark-mode-toggle"
             onClick={toggleDarkMode}

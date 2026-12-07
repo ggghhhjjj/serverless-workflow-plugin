@@ -1,0 +1,43 @@
+{
+  "name": "serverless-workflow-builder-vscode",
+  "displayName": "Serverless Workflow Builder",
+  "description": "Visual editor for *.sw.json Serverless Workflow files",
+  "version": "0.1.0",
+  "publisher": "serverless-workflow-builder",
+  "license": "ISC",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onCustomEditor:serverlessWorkflow.visualEditor"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "serverlessWorkflow.visualEditor",
+        "displayName": "Serverless Workflow Builder",
+        "selector": [
+          {
+            "filenamePattern": "*.sw.json"
+          }
+        ],
+        "priority": "default"
+      }
+    ]
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^2.22.0",
+    "typescript": "^5.3.3"
+  }
+}

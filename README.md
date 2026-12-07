@@ -104,6 +104,40 @@ npm run build
 
 The build artifacts will be stored in the `build/` directory.
 
+## VS Code / Cursor extension
+
+Open `*.sw.json` files in a visual custom editor. Edits sync to the file; use **Save** (`Ctrl+S` / `Cmd+S`) instead of the web app’s Export JSON flow.
+
+### Develop the extension
+
+The root `package.json` `homepage` field applies only to `npm run build` (GitHub Pages). The extension uses `npm run build:vscode`, which sets `PUBLIC_URL=.` so assets are relative and do not use `homepage`.
+
+1. Install root and extension dependencies:
+
+   ```bash
+   npm install
+   npm install --prefix extension
+   ```
+
+2. Build the webview bundle and compile the extension:
+
+   ```bash
+   npm run build:vscode
+   npm run vscode:compile
+   ```
+
+3. Press **F5** (launch config **Run Serverless Workflow Extension**) to open an Extension Development Host.
+
+4. In the host window, open [`examples/hello.sw.json`](examples/hello.sw.json).
+
+### Package a `.vsix`
+
+```bash
+npm run vscode:package
+```
+
+The package is written under `extension/`.
+
 ## 🎮 Usage Guide
 
 ### Creating a New Workflow

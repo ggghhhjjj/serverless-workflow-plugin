@@ -10,7 +10,10 @@
     "test": "react-scripts test",
     "eject": "react-scripts eject",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "build:vscode": "PUBLIC_URL=. BUILD_PATH=extension/media GENERATE_SOURCEMAP=false react-scripts build",
+    "vscode:compile": "npm run compile --prefix extension",
+    "vscode:package": "npm run build:vscode && npm run vscode:compile && npm run package --prefix extension"
   },
   "keywords": [
     "serverless",

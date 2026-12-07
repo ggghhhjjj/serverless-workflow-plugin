@@ -18,6 +18,11 @@ import JsonImporter from '../../import-export/JsonImporter';
 import ProjectManager, { ProjectStorage } from '../../project/ProjectManager';
 import ProjectSidebar from '../../project/ProjectSidebar';
 import { useProjectMigration } from '../../../hooks/useProjectMigration';
+import { DEFAULT_WORKFLOW_INFO } from '../../../vscode/parseWorkflowDocument';
+import {
+  useIsVsCodeWebview,
+  useVsCodeWorkflowDocument,
+} from '../../../vscode/useVsCodeWorkflowDocument';
 // Import from library
 import {
   OperationNode,
@@ -65,6 +70,8 @@ function loadProjectState(projectId) {
 }
 
 function WorkflowEditor() {
+  const isVsCode = useIsVsCodeWebview();
+
   // Run migration hook
   useProjectMigration();
 
@@ -87,6 +94,7 @@ function WorkflowEditor() {
   const [showJsonExporter, setShowJsonExporter] = useState(false);
   const [showJsonImporter, setShowJsonImporter] = useState(false);
   const [workflowMetadata, setWorkflowMetadata] = useState(initialState.workflowMetadata);
+  const [workflowInfo, setWorkflowInfo] = useState(() => ({ ...DEFAULT_WORKFLOW_INFO }));
   const reactFlowInstance = useReactFlow();
   const reactFlowWrapper = useRef(null);
   const [reactFlowBounds, setReactFlowBounds] = useState(null);
@@ -107,6 +115,18 @@ function WorkflowEditor() {
     workflowMetadata: initialState.workflowMetadata,
   });
 
+  const { fileName: vscodeFileName } = useVsCodeWorkflowDocument({
+    nodes,
+    edges,
+    workflowMetadata,
+    workflowInfo,
+    setNodes,
+    setEdges,
+    setWorkflowMetadata,
+    setWorkflowInfo,
+    resetHistory,
+  });
+
   // Load current project info
   useEffect(() => {
     if (currentProjectId) {
@@ -120,6 +140,7 @@ function WorkflowEditor() {
 
   // Auto-select first project if none selected
   useEffect(() => {
+    if (isVsCode) return;
     if (!currentProjectId && !showProjectManager) {
       const projects = ProjectStorage.getAllProjects();
       if (projects.length > 0) {
@@ -137,7 +158,7 @@ function WorkflowEditor() {
         });
       }
     }
-  }, [currentProjectId, showProjectManager, setNodes, setEdges, resetHistory]);
+  }, [currentProjectId, showProjectManager, setNodes, setEdges, resetHistory, isVsCode]);
 
   // Helper function to update history state
   const updateHistoryState = useCallback((newNodes, newEdges, newMetadata = workflowMetadata) => {
@@ -150,13 +171,15 @@ function WorkflowEditor() {
 
   // Mark changes as unsaved when data changes
   useEffect(() => {
+    if (isVsCode) return;
     if (currentProjectId) {
       setHasUnsavedChanges(true);
     }
-  }, [nodes, edges, workflowMetadata, currentProjectId]);
+  }, [nodes, edges, workflowMetadata, currentProjectId, isVsCode]);
 
   // Auto-save project state periodically
   useEffect(() => {
+    if (isVsCode) return;
     if (!currentProjectId || !hasUnsavedChanges) return;
 
     const autoSaveInterval = setInterval(() => {
@@ -164,7 +187,7 @@ function WorkflowEditor() {
     }, 5000); // Auto-save every 5 seconds
 
     return () => clearInterval(autoSaveInterval);
-  }, [currentProjectId, hasUnsavedChanges, nodes, edges, workflowMetadata]);
+  }, [currentProjectId, hasUnsavedChanges, nodes, edges, workflowMetadata, isVsCode]);
 
   // Project management functions
   const saveCurrentProject = useCallback(() => {
@@ -703,17 +726,24 @@ function WorkflowEditor() {
   );
 
   return (
-    <div className="workflow-editor">
-      <ProjectSidebar
-        currentProject={currentProject}
-        onProjectSwitch={handleProjectSwitch}
-        onProjectSave={saveCurrentProject}
-        hasUnsavedChanges={hasUnsavedChanges}
-        isCollapsed={isProjectSidebarCollapsed}
-        onToggleCollapse={handleToggleProjectSidebar}
-      />
+    <div className={`workflow-editor ${isVsCode ? 'vscode-mode' : ''}`}>
+      {!isVsCode && (
+        <ProjectSidebar
+          currentProject={currentProject}
+          onProjectSwitch={handleProjectSwitch}
+          onProjectSave={saveCurrentProject}
+          hasUnsavedChanges={hasUnsavedChanges}
+          isCollapsed={isProjectSidebarCollapsed}
+          onToggleCollapse={handleToggleProjectSidebar}
+        />
+      )}
 
-      <div className={`workflow-canvas ${isDragOver ? 'drag-over' : ''} ${isProjectSidebarCollapsed ? 'sidebar-collapsed' : ''}`} ref={reactFlowWrapper}>
+      <div
+        className={`workflow-canvas ${isDragOver ? 'drag-over' : ''} ${
+          isVsCode || isProjectSidebarCollapsed ? 'sidebar-collapsed' : ''
+        }`}
+        ref={reactFlowWrapper}
+      >
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -763,9 +793,11 @@ function WorkflowEditor() {
         onUpdateWorkflowMetadata={setWorkflowMetadata}
         onSaveProject={saveCurrentProject}
         hasUnsavedChanges={hasUnsavedChanges}
+        isVsCode={isVsCode}
+        vscodeFileName={vscodeFileName}
       />
 
-      {showProjectManager && (
+      {!isVsCode && showProjectManager && (
         <div className="project-manager-overlay">
           <div className="project-manager-modal">
             <ProjectManager

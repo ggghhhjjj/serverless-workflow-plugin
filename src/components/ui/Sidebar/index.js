@@ -41,6 +41,8 @@ const Sidebar = ({
   onUpdateWorkflowMetadata,
   onSaveProject,
   hasUnsavedChanges,
+  isVsCode = false,
+  vscodeFileName = '',
 }) => {
   const [activeTab, setActiveTab] = useState('palette');
   const [activePaletteTab, setActivePaletteTab] = useState('basic');
@@ -352,7 +354,13 @@ const Sidebar = ({
       </div>
 
       <div className="sidebar-footer">
-        {lastSaved && (
+        {isVsCode && vscodeFileName && (
+          <div className="save-status" title="Use Ctrl+S / Cmd+S in VS Code to save">
+            <Save size={14} />
+            <span>{vscodeFileName} — save with Ctrl+S</span>
+          </div>
+        )}
+        {!isVsCode && lastSaved && (
           <div className="save-status">
             <Save size={14} />
             <span>Saved {formatTimestamp(lastSaved)}</span>
@@ -360,17 +368,19 @@ const Sidebar = ({
         )}
 
         <div className="footer-actions">
-          <div className="save-action">
-            <button
-              className="save-project-btn"
-              onClick={onSaveProject}
-              disabled={!hasUnsavedChanges}
-              title={hasUnsavedChanges ? "Save project changes (Ctrl+S)" : "No changes to save"}
-            >
-              <Save size={16} />
-              Save Project
-            </button>
-          </div>
+          {!isVsCode && (
+            <div className="save-action">
+              <button
+                className="save-project-btn"
+                onClick={onSaveProject}
+                disabled={!hasUnsavedChanges}
+                title={hasUnsavedChanges ? "Save project changes (Ctrl+S)" : "No changes to save"}
+              >
+                <Save size={16} />
+                Save Project
+              </button>
+            </div>
+          )}
 
           <div className="undo-redo-actions">
             <button
@@ -393,17 +403,19 @@ const Sidebar = ({
             </button>
           </div>
 
-          <div className="json-actions">
-            <button className="import-btn" onClick={onImportJson}>
-              <Upload size={16} />
-              Import JSON
-            </button>
+          {!isVsCode && (
+            <div className="json-actions">
+              <button className="import-btn" onClick={onImportJson}>
+                <Upload size={16} />
+                Import JSON
+              </button>
 
-            <button className="export-btn" onClick={onExportJson}>
-              <Download size={16} />
-              Export JSON
-            </button>
-          </div>
+              <button className="export-btn" onClick={onExportJson}>
+                <Download size={16} />
+                Export JSON
+              </button>
+            </div>
+          )}
 
           <div className="settings-actions">
             <button

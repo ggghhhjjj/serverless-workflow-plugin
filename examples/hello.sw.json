@@ -1,0 +1,26 @@
+{
+  "id": "hello-workflow",
+  "version": "1.0",
+  "specVersion": "0.8.0",
+  "name": "Hello Workflow",
+  "description": "Minimal example for the VS Code visual editor",
+  "start": "greet",
+  "states": [
+    {
+      "name": "greet",
+      "type": "operation",
+      "actions": [
+        {
+          "name": "sayHello",
+          "functionRef": {
+            "refName": "greetFunction",
+            "arguments": {
+              "message": "Hello from Serverless Workflow Builder"
+            }
+          }
+        }
+      ],
+      "end": true
+    }
+  ]
+}
