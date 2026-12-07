@@ -12,7 +12,8 @@ import {
  Clock,
  Repeat,
 } from 'lucide-react';
-import { useApiConfig } from '../../../hooks/useApiConfig';
+import { useApiConfig, OPERATIONS_SOURCES } from '../../../hooks/useApiConfig';
+import { isVsCodeWebview } from '../../../vscode/vscodeApi';
 import './ApiSettings.css';
 
 const ApiSettings = ({ isOpen, onClose }) => {
@@ -126,6 +127,9 @@ const ApiSettings = ({ isOpen, onClose }) => {
   return date.toLocaleDateString();
  };
 
+ const isWorkspaceSource = formData.operationsSource === OPERATIONS_SOURCES.workspace;
+ const isVsCode = isVsCodeWebview();
+
  if (!isOpen) return null;
 
  return (
@@ -146,7 +150,38 @@ const ApiSettings = ({ isOpen, onClose }) => {
     </div>
 
     <div className="api-settings-content">
+     <div className="settings-section">
+      <h3>Operations source</h3>
+      <div className="form-group">
+       <label>
+        <input
+         type="radio"
+         name="operationsSource"
+         checked={formData.operationsSource === OPERATIONS_SOURCES.server}
+         onChange={() => handleInputChange('operationsSource', OPERATIONS_SOURCES.server)}
+        />
+        {' '}Operations API server
+       </label>
+      </div>
+      <div className="form-group">
+       <label>
+        <input
+         type="radio"
+         name="operationsSource"
+         checked={formData.operationsSource === OPERATIONS_SOURCES.workspace}
+         onChange={() => handleInputChange('operationsSource', OPERATIONS_SOURCES.workspace)}
+        />
+        {' '}Workspace workflow-functions.json files
+       </label>
+       <small className="form-help">
+        Discovers all <code>workflow-functions.json</code> files under the workspace
+        {isVsCode ? ' (VS Code).' : ' — requires the VS Code extension.'}
+       </small>
+      </div>
+     </div>
+
      {/* Connection Status */}
+     {!isWorkspaceSource && (
      <div className="settings-section">
       <h3>Connection Status</h3>
       <div className="connection-status">
@@ -169,8 +204,10 @@ const ApiSettings = ({ isOpen, onClose }) => {
        </div>
       </div>
      </div>
+     )}
 
      {/* API Settings Form */}
+     {!isWorkspaceSource && (
      <div className="settings-section">
       <h3>API Endpoint</h3>
       <div className="form-group">
@@ -188,8 +225,10 @@ const ApiSettings = ({ isOpen, onClose }) => {
        </small>
       </div>
      </div>
+     )}
 
      {/* Advanced Settings */}
+     {!isWorkspaceSource && (
      <div className="settings-section">
       <h3>Advanced Settings</h3>
       <div className="form-row">
@@ -226,9 +265,10 @@ const ApiSettings = ({ isOpen, onClose }) => {
        </div>
       </div>
      </div>
+     )}
 
      {/* Validation Result */}
-     {validationResult && (
+     {!isWorkspaceSource && validationResult && (
       <div className="settings-section">
        <div className={`validation-result ${validationResult.success ? 'success' : 'error'}`}>
         {validationResult.success ? (
@@ -279,6 +319,7 @@ const ApiSettings = ({ isOpen, onClose }) => {
      </div>
 
      <div className="footer-right">
+      {!isWorkspaceSource && (
       <button
        type="button"
        onClick={handleTestConnection}
@@ -297,6 +338,7 @@ const ApiSettings = ({ isOpen, onClose }) => {
         </>
        )}
       </button>
+      )}
 
       <button
        type="button"

@@ -282,6 +282,25 @@
   overflow: hidden;
 }
 
+.operation-uri {
+  margin: 0 0 8px 0;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: var(--text-secondary);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-all;
+}
+
+.operations-workspace-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
 .operation-tags {
   display: flex;
   flex-wrap: wrap;

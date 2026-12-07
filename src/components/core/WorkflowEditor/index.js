@@ -19,6 +19,7 @@ import ProjectManager, { ProjectStorage } from '../../project/ProjectManager';
 import ProjectSidebar from '../../project/ProjectSidebar';
 import { useProjectMigration } from '../../../hooks/useProjectMigration';
 import { DEFAULT_WORKFLOW_INFO } from '../../../vscode/parseWorkflowDocument';
+import { upsertWorkflowFunction } from '../../../utils/workflowFunctionsMetadata';
 import {
   useIsVsCodeWebview,
   useVsCodeWorkflowDocument,
@@ -360,6 +361,14 @@ function WorkflowEditor() {
 
   const addNode = useCallback(
     (type, position, operationData = null) => {
+      let nextMetadata = workflowMetadata;
+      if (operationData?.workflowFunction) {
+        nextMetadata = upsertWorkflowFunction(workflowMetadata, operationData.workflowFunction);
+        if (nextMetadata !== workflowMetadata) {
+          setWorkflowMetadata(nextMetadata);
+        }
+      }
+
       const nodeId = `${type}-${Date.now()}`;
       const newNode = {
         id: nodeId,
@@ -369,11 +378,11 @@ function WorkflowEditor() {
       };
       setNodes((nds) => {
         const newNodes = nds.concat(newNode);
-        updateHistoryState(newNodes, edges);
+        updateHistoryState(newNodes, edges, nextMetadata);
         return newNodes;
       });
     },
-    [setNodes, edges, updateHistoryState]
+    [setNodes, edges, updateHistoryState, workflowMetadata, setWorkflowMetadata]
   );
 
   const updateNodeData = useCallback(
@@ -617,7 +626,14 @@ function WorkflowEditor() {
         y: event.clientY - bounds.top,
       });
 
-      // Create new node
+      let nextMetadata = workflowMetadata;
+      if (operationData?.workflowFunction) {
+        nextMetadata = upsertWorkflowFunction(workflowMetadata, operationData.workflowFunction);
+        if (nextMetadata !== workflowMetadata) {
+          setWorkflowMetadata(nextMetadata);
+        }
+      }
+
       const newNode = {
         id: `${nodeType}-${Date.now()}`,
         type: nodeType,
@@ -627,7 +643,7 @@ function WorkflowEditor() {
 
       setNodes((nds) => {
         const newNodes = nds.concat(newNode);
-        updateHistoryState(newNodes, edges);
+        updateHistoryState(newNodes, edges, nextMetadata);
         return newNodes;
       });
     };
@@ -661,7 +677,14 @@ function WorkflowEditor() {
       reactFlowElement.removeEventListener('dragenter', handleDragEnter);
       reactFlowElement.removeEventListener('dragleave', handleDragLeave);
     };
-  }, [reactFlowInstance, setNodes, edges, updateHistoryState]);
+  }, [
+    reactFlowInstance,
+    setNodes,
+    edges,
+    updateHistoryState,
+    workflowMetadata,
+    setWorkflowMetadata,
+  ]);
 
   const selectedNode = useMemo(() => {
     return nodes.find((node) => node.id === selectedNodeId);

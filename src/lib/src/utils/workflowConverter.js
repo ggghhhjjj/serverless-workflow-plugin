@@ -293,6 +293,13 @@ export function createServerlessWorkflow(nodes, edges, workflowMetadata, workflo
   });
  }
 
+ if (workflowMetadata?.functions && workflowMetadata.functions.length > 0) {
+  workflow.functions = workflowMetadata.functions.map((fn) => {
+   const { id, ...exportFn } = fn;
+   return exportFn;
+  });
+ }
+
  return workflow;
 }
 

@@ -15,7 +15,8 @@ import {
  ChevronDown,
  ChevronRight,
 } from 'lucide-react';
-import { useApiConfig } from '../../../hooks/useApiConfig';
+import { useApiConfig, OPERATIONS_SOURCES } from '../../../hooks/useApiConfig';
+import { useWorkspaceOperations } from '../../../hooks/useWorkspaceOperations';
 import './OperationsPalette.css';
 
 // Icon mapping for operation categories/types
@@ -29,7 +30,11 @@ const iconMap = {
 };
 
 const OperationsPalette = ({ onDragStart, onAddNode }) => {
- const { buildUrl } = useApiConfig();
+ const { buildUrl, config } = useApiConfig();
+ const isWorkspaceSource = config.operationsSource === OPERATIONS_SOURCES.workspace;
+
+ const workspace = useWorkspaceOperations({ enabled: isWorkspaceSource });
+
  const [operations, setOperations] = useState([]);
  const [categories, setCategories] = useState([]);
  const [loading, setLoading] = useState(false);
@@ -38,8 +43,22 @@ const OperationsPalette = ({ onDragStart, onAddNode }) => {
  const [selectedCategory, setSelectedCategory] = useState('all');
  const [expandedCategories, setExpandedCategories] = useState(new Set(['all']));
 
- // Fetch operations from backend
- const fetchOperations = async () => {
+ useEffect(() => {
+  if (isWorkspaceSource) {
+   setOperations(workspace.operations);
+   setCategories(workspace.categories);
+   setLoading(workspace.loading);
+   setError(workspace.error);
+  }
+ }, [
+  isWorkspaceSource,
+  workspace.operations,
+  workspace.categories,
+  workspace.loading,
+  workspace.error,
+ ]);
+
+ const fetchOperationsFromServer = async () => {
   setLoading(true);
   setError(null);
 
@@ -51,7 +70,7 @@ const OperationsPalette = ({ onDragStart, onAddNode }) => {
    if (searchTerm) {
     params.append('search', searchTerm);
    }
-   params.append('limit', '100'); // Get more operations
+   params.append('limit', '100');
 
    const url = buildUrl(`/api/v1/operations?${params}`);
    const response = await fetch(url);
@@ -66,8 +85,6 @@ const OperationsPalette = ({ onDragStart, onAddNode }) => {
   } catch (err) {
    console.error('Error fetching operations:', err);
    setError('Failed to load operations. Please check your API configuration.');
-
-   // Fallback to empty state - you might want to show cached/default operations
    setOperations([]);
    setCategories([]);
   } finally {
@@ -75,34 +92,51 @@ const OperationsPalette = ({ onDragStart, onAddNode }) => {
   }
  };
 
- // Initial fetch
  useEffect(() => {
-  fetchOperations();
- }, []);
+  if (isWorkspaceSource) {
+   return undefined;
+  }
+  fetchOperationsFromServer();
+ }, [isWorkspaceSource]);
 
- // Refetch when search or category changes (with debounce)
  useEffect(() => {
+  if (isWorkspaceSource) {
+   return undefined;
+  }
   const timeoutId = setTimeout(() => {
-   fetchOperations();
+   fetchOperationsFromServer();
   }, 300);
 
   return () => clearTimeout(timeoutId);
- }, [searchTerm, selectedCategory]);
+ }, [searchTerm, selectedCategory, isWorkspaceSource]);
 
- // Filter and group operations
+ const refreshOperations = () => {
+  if (isWorkspaceSource) {
+   workspace.loadOperations();
+  } else {
+   fetchOperationsFromServer();
+  }
+ };
+
+ const filterOperation = (operation) => {
+  const term = searchTerm.toLowerCase();
+  const matchesSearch =
+   !term ||
+   operation.name.toLowerCase().includes(term) ||
+   (operation.description || '').toLowerCase().includes(term) ||
+   (operation.operation || '').toLowerCase().includes(term) ||
+   (operation.tags || []).some((tag) => tag.toLowerCase().includes(term));
+
+  const matchesCategory =
+   selectedCategory === 'all' || operation.category === selectedCategory;
+
+  return matchesSearch && matchesCategory;
+ };
+
  const groupedOperations = useMemo(() => {
-  const filtered = operations.filter(operation => {
-   const matchesSearch = !searchTerm ||
-    operation.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    operation.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    operation.tags.some(tag => tag.toLowerCase().includes(searchTerm.toLowerCase()));
+  const sourceOps = isWorkspaceSource ? workspace.operations : operations;
+  const filtered = sourceOps.filter(filterOperation);
 
-   const matchesCategory = selectedCategory === 'all' || operation.category === selectedCategory;
-
-   return matchesSearch && matchesCategory;
-  });
-
-  // Group by category
   const grouped = filtered.reduce((acc, operation) => {
    const category = operation.category || 'uncategorized';
    if (!acc[category]) {
@@ -113,37 +147,35 @@ const OperationsPalette = ({ onDragStart, onAddNode }) => {
   }, {});
 
   return grouped;
- }, [operations, searchTerm, selectedCategory]);
+ }, [
+  operations,
+  workspace.operations,
+  isWorkspaceSource,
+  searchTerm,
+  selectedCategory,
+ ]);
+
+ const displayCategories = isWorkspaceSource ? workspace.categories : categories;
+
+ const buildOperationPayload = (operation) => ({
+  id: operation.id,
+  name: operation.name,
+  description: operation.description,
+  category: operation.category,
+  tags: operation.tags,
+  template: operation.template,
+  errorHandling: operation.errorHandling,
+  metadata: operation.metadata,
+  operation: operation.operation,
+  workflowFunction: operation.workflowFunction,
+ });
 
  const handleDragStart = (event, operation) => {
-  // Create operation data that will be used to populate the node
-  const operationData = {
-   id: operation.id,
-   name: operation.name,
-   description: operation.description,
-   category: operation.category,
-   tags: operation.tags,
-   template: operation.template,
-   errorHandling: operation.errorHandling,
-   metadata: operation.metadata,
-  };
-
-  onDragStart(event, 'operation', operationData);
+  onDragStart(event, 'operation', buildOperationPayload(operation));
  };
 
  const handleAddOperation = (operation) => {
-  const operationData = {
-   id: operation.id,
-   name: operation.name,
-   description: operation.description,
-   category: operation.category,
-   tags: operation.tags,
-   template: operation.template,
-   errorHandling: operation.errorHandling,
-   metadata: operation.metadata,
-  };
-
-  onAddNode(operationData);
+  onAddNode(buildOperationPayload(operation));
  };
 
  const toggleCategory = (categoryId) => {
@@ -163,15 +195,20 @@ const OperationsPalette = ({ onDragStart, onAddNode }) => {
  };
 
  const getCategoryInfo = (categoryId) => {
-  return categories.find(cat => cat.id === categoryId) || {
-   id: categoryId,
-   name: categoryId.charAt(0).toUpperCase() + categoryId.slice(1),
-   description: '',
-   count: 0
-  };
+  return (
+   displayCategories.find((cat) => cat.id === categoryId) || {
+    id: categoryId,
+    name: categoryId.charAt(0).toUpperCase() + categoryId.slice(1),
+    description: '',
+    count: 0,
+   }
+  );
  };
 
- if (loading && operations.length === 0) {
+ const showLoading = isWorkspaceSource ? workspace.loading && workspace.operations.length === 0 : loading && operations.length === 0;
+ const showError = isWorkspaceSource ? workspace.error : error;
+
+ if (showLoading) {
   return (
    <div className="operations-palette">
     <div className="loading-state">
@@ -188,13 +225,20 @@ const OperationsPalette = ({ onDragStart, onAddNode }) => {
     <h3>Operations Library</h3>
     <button
      className="refresh-btn"
-     onClick={fetchOperations}
-     disabled={loading}
+     onClick={refreshOperations}
+     disabled={isWorkspaceSource ? workspace.loading : loading}
      title="Refresh operations"
     >
-     <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+     <RefreshCw size={16} className={(isWorkspaceSource ? workspace.loading : loading) ? 'animate-spin' : ''} />
     </button>
    </div>
+
+   {isWorkspaceSource && workspace.fileCount > 0 && (
+    <p className="operations-workspace-hint">
+     Loaded from {workspace.fileCount} workflow-functions.json file
+     {workspace.fileCount !== 1 ? 's' : ''} in the workspace.
+    </p>
+   )}
 
    <div className="operations-filters">
     <div className="search-box">
@@ -214,7 +258,7 @@ const OperationsPalette = ({ onDragStart, onAddNode }) => {
       onChange={(e) => setSelectedCategory(e.target.value)}
      >
       <option value="all">All Categories</option>
-      {categories.map(category => (
+      {displayCategories.map((category) => (
        <option key={category.id} value={category.id}>
         {category.name} ({category.count})
        </option>
@@ -223,25 +267,22 @@ const OperationsPalette = ({ onDragStart, onAddNode }) => {
     </div>
    </div>
 
-   {error && (
+   {showError && (
     <div className="error-state">
      <AlertTriangle size={20} />
-     <p>{error}</p>
-     <button onClick={fetchOperations} className="retry-btn">
+     <p>{showError}</p>
+     <button onClick={refreshOperations} className="retry-btn">
       Try Again
      </button>
     </div>
    )}
 
    <div className="operations-list">
-    {Object.keys(groupedOperations).length === 0 && !loading && (
+    {Object.keys(groupedOperations).length === 0 && !showLoading && (
      <div className="empty-state">
       <p>No operations found.</p>
       {searchTerm && (
-       <button
-        onClick={() => setSearchTerm('')}
-        className="clear-search-btn"
-       >
+       <button onClick={() => setSearchTerm('')} className="clear-search-btn">
         Clear search
        </button>
       )}
@@ -254,15 +295,8 @@ const OperationsPalette = ({ onDragStart, onAddNode }) => {
 
      return (
       <div key={categoryId} className="operations-category">
-       <div
-        className="category-header"
-        onClick={() => toggleCategory(categoryId)}
-       >
-        {isExpanded ? (
-         <ChevronDown size={16} />
-        ) : (
-         <ChevronRight size={16} />
-        )}
+       <div className="category-header" onClick={() => toggleCategory(categoryId)}>
+        {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         <span className="category-name">{categoryInfo.name}</span>
         <span className="category-count">({categoryOperations.length})</span>
        </div>
@@ -271,6 +305,10 @@ const OperationsPalette = ({ onDragStart, onAddNode }) => {
         <div className="category-operations">
          {categoryOperations.map((operation) => {
           const IconComponent = getOperationIcon(operation);
+          const titleParts = [operation.description];
+          if (operation.sourceFile) {
+           titleParts.push(`Source: ${operation.sourceFile}`);
+          }
 
           return (
            <div
@@ -279,7 +317,7 @@ const OperationsPalette = ({ onDragStart, onAddNode }) => {
             draggable
             onDragStart={(e) => handleDragStart(e, operation)}
             onClick={() => handleAddOperation(operation)}
-            title={operation.description}
+            title={titleParts.filter(Boolean).join('\n')}
            >
             <div className="operation-header">
              <IconComponent size={16} />
@@ -287,9 +325,13 @@ const OperationsPalette = ({ onDragStart, onAddNode }) => {
              <Plus size={14} className="add-icon" />
             </div>
 
-            <p className="operation-description">
-             {operation.description}
-            </p>
+            <p className="operation-description">{operation.description}</p>
+
+            {operation.operation && (
+             <p className="operation-uri" title={operation.operation}>
+              {operation.operation}
+             </p>
+            )}
 
             {operation.tags && operation.tags.length > 0 && (
              <div className="operation-tags">
@@ -300,9 +342,7 @@ const OperationsPalette = ({ onDragStart, onAddNode }) => {
                </span>
               ))}
               {operation.tags.length > 3 && (
-               <span className="operation-tag more">
-                +{operation.tags.length - 3}
-               </span>
+               <span className="operation-tag more">+{operation.tags.length - 3}</span>
               )}
              </div>
             )}
@@ -311,7 +351,8 @@ const OperationsPalette = ({ onDragStart, onAddNode }) => {
              <span className="operation-version">v{operation.version}</span>
              {operation.template && operation.template.actions && (
               <span className="action-count">
-               {operation.template.actions.length} action{operation.template.actions.length !== 1 ? 's' : ''}
+               {operation.template.actions.length} action
+               {operation.template.actions.length !== 1 ? 's' : ''}
               </span>
              )}
             </div>
@@ -328,4 +369,4 @@ const OperationsPalette = ({ onDragStart, onAddNode }) => {
  );
 };
 
-export default OperationsPalette; 
+export default OperationsPalette;

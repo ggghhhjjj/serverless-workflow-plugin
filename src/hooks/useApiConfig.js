@@ -1,9 +1,15 @@
 import { useState, useEffect } from 'react';
 
 const DEFAULT_API_CONFIG = {
+ operationsSource: 'server',
  baseUrl: 'http://localhost:3001',
  timeout: 30000,
  retryAttempts: 3,
+};
+
+export const OPERATIONS_SOURCES = {
+ server: 'server',
+ workspace: 'workspace',
 };
 
 const STORAGE_KEY = 'serverless-workflow-api-config';

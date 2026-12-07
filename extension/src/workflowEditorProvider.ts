@@ -6,6 +6,10 @@ import {
 } from './messages';
 import { getWebviewHtml } from './webviewHtml';
 import { WorkflowDocument } from './workflowDocument';
+import {
+  createWorkspaceFunctionsWatcher,
+  loadWorkspaceOperations,
+} from './workspaceOperations';
 
 type ResolveContext = { webviewPanel: vscode.WebviewPanel };
 
@@ -66,6 +70,11 @@ export class WorkflowEditorProvider implements vscode.CustomEditorProvider<Workf
       if (raw.type === 'ready') {
         sendInit();
         initialized = true;
+        return;
+      }
+
+      if (raw.type === 'requestWorkspaceOperations') {
+        void this.sendWorkspaceOperations(webview);
         return;
       }
 
@@ -152,9 +161,41 @@ export class WorkflowEditorProvider implements vscode.CustomEditorProvider<Workf
     await vscode.workspace.fs.writeFile(document.uri, bytes);
   }
 
+  private async sendWorkspaceOperations(webview: vscode.Webview): Promise<void> {
+    try {
+      const payload = await loadWorkspaceOperations();
+      await webview.postMessage({
+        type: 'workspaceOperations',
+        operations: payload.operations,
+        categories: payload.categories,
+        fileCount: payload.fileCount,
+      });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to load workspace operations';
+      await webview.postMessage({ type: 'workspaceOperationsError', message });
+    }
+  }
+
+  private async broadcastWorkspaceOperations(): Promise<void> {
+    const payload = await loadWorkspaceOperations();
+    const message = {
+      type: 'workspaceOperations' as const,
+      operations: payload.operations,
+      categories: payload.categories,
+      fileCount: payload.fileCount,
+    };
+    for (const webview of this._webviews.values()) {
+      void webview.postMessage(message);
+    }
+  }
+
   static register(context: vscode.ExtensionContext): vscode.Disposable {
     const provider = new WorkflowEditorProvider(context.extensionUri);
-    return vscode.window.registerCustomEditorProvider(
+    const watcher = createWorkspaceFunctionsWatcher(() => {
+      void provider.broadcastWorkspaceOperations();
+    });
+    const editorRegistration = vscode.window.registerCustomEditorProvider(
       VIEW_TYPE,
       provider,
       {
@@ -164,5 +205,6 @@ export class WorkflowEditorProvider implements vscode.CustomEditorProvider<Workf
         supportsMultipleEditorsPerDocument: false,
       }
     );
+    return vscode.Disposable.from(editorRegistration, watcher);
   }
 }

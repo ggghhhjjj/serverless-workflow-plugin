@@ -49,7 +49,17 @@ export function parseWorkflowDocument(jsonString) {
   );
 
   const { nodes, edges } = convertWorkflowToReactFlow(workflowData, retryPolicyNameToId);
-  const workflowMetadata = retryPolicies.length > 0 ? { retryPolicies } : null;
+  const workflowFunctions = Array.isArray(workflowData.functions) ? workflowData.functions : [];
+  let workflowMetadata = null;
+  if (retryPolicies.length > 0 || workflowFunctions.length > 0) {
+    workflowMetadata = {};
+    if (retryPolicies.length > 0) {
+      workflowMetadata.retryPolicies = retryPolicies;
+    }
+    if (workflowFunctions.length > 0) {
+      workflowMetadata.functions = workflowFunctions;
+    }
+  }
 
   return {
     nodes,
