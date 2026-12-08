@@ -7,6 +7,12 @@ A **Visual Studio Code extension** (also works in **Cursor**) that provides a vi
 [![React Flow](https://img.shields.io/badge/React%20Flow-11.10.4-purple?logo=react)](https://reactflow.dev/)
 [![License](https://img.shields.io/badge/License-ISC-green.svg)](LICENSE)
 
+## Based on
+
+This extension and its React webview are derived from the upstream **Serverless Workflow Builder** web application:
+
+- Repository: [https://github.com/Kshitiz1403/serverless-workflow-builder](https://github.com/Kshitiz1403/serverless-workflow-builder)
+
 ## What it does
 
 - Registers a **custom editor** for `*.sw.json` workflows.
@@ -193,6 +199,7 @@ ISC — see [LICENSE](LICENSE).
 
 ## Acknowledgments
 
+- [Kshitiz1403/serverless-workflow-builder](https://github.com/Kshitiz1403/serverless-workflow-builder) — original visual editor and web app this project builds on
 - [Serverless Workflow](https://serverlessworkflow.io/) community and specification
 - [React Flow](https://reactflow.dev/), [Lucide](https://lucide.dev/), [Create React App](https://create-react-app.dev/)
 
